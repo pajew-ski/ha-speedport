@@ -21,6 +21,7 @@ async def async_setup_entry(
         [
             SpeedportReconnectButton(hass, coordinator),
             SpeedportRebootButton(hass, coordinator),
+            SpeedportMeshRebootButton(hass, coordinator),
             SpeedportWPSButton(hass, coordinator),
         ]
     )
@@ -54,6 +55,21 @@ class SpeedportRebootButton(ButtonEntity, SpeedportEntity):
     async def async_press(self) -> None:
         """Send out a restart command."""
         await self._speedport.reboot()
+
+
+class SpeedportMeshRebootButton(ButtonEntity, SpeedportEntity):
+    _attr_device_class = ButtonDeviceClass.RESTART
+
+    def __init__(self, hass: HomeAssistant, speedport: Speedport) -> None:
+        """Initialize the button entity."""
+        super().__init__(hass, speedport)
+        self._attr_name = "Reboot mesh"
+        self._speedport = speedport
+        self._attr_unique_id = "speedport_mesh_reboot"
+
+    async def async_press(self) -> None:
+        """Restart the mesh repeaters, not the router."""
+        await self._speedport.reboot_mesh()
 
 
 class SpeedportWPSButton(ButtonEntity, SpeedportEntity):

@@ -199,6 +199,16 @@ class SpeedportApi:
             "html/content/config/restart.html",
         )
 
+    @need_auth(action=True)
+    async def reboot_mesh(self):
+        _LOGGER.info("Reboot mesh...")
+        # Never reset_device: the same endpoint resets the mesh to factory settings (#24).
+        await self.api.post(
+            "data/RebootMesh.json",
+            {"reboot_device": "true"},
+            "html/content/config/problem_handling_mesh.html",
+        )
+
     @serialized
     async def login(self, password=""):
         return await self.api.login(password or self.password)
