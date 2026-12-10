@@ -33,6 +33,10 @@ PAUSE = 0.002  # minutes
 # What the debug log of a Speedport Smart 3 shows as HTTP 404 (#19).
 SMART_3_MISSING = {"", "html/content/internet/con_ipdata.html", "data/IPData.json"}
 PAUSE_OVER = PAUSE * 60 + 0.05  # seconds
+AUTH_DATA = {
+    "data/IPData.json": {"public_ip_v4": "192.0.2.1"},
+    "data/RebootMesh.json": {"reboot_date": "2026-12-09 21:32:10"},
+}
 
 
 def encrypted(data: dict, key: str = "") -> str:
@@ -107,10 +111,10 @@ class FakeRouter:
             response.text = encrypted({"status": "ok"}, session["challenge"])
         elif path.endswith(".html") and session["auth"]:
             response.text = "<script>_httoken = 2;</script>"
-        elif path == "data/IPData.json" and session["auth"]:
+        elif path in AUTH_DATA and session["auth"]:
             if request.query.get("_tn") == "2":
                 key = secrets.token_hex(32) if self.wrong_key else session["challenge"]
-                response.text = encrypted({"public_ip_v4": "192.0.2.1"}, key)
+                response.text = encrypted(AUTH_DATA[path], key)
         return response
 
 
@@ -246,6 +250,24 @@ class SpeedportApiTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.router.count("data/RebootMesh.json"), 1)
         self.assertTrue(self.router.forms[-1].startswith("reboot_device=true&"))
         self.assertNotIn("reset_device", self.router.forms[-1])
+
+    async def test_mesh_status_is_read_rarely(self):
+        """Polling runs every few seconds, the last mesh restart changes rarely."""
+        await self.speedport.update_mesh_status()
+        self.assertEqual(self.speedport.get("reboot_date"), "2026-12-09 21:32:10")
+        self.assertTrue(self.speedport.mesh_available)
+        await self.speedport.update_mesh_status()
+        self.assertEqual(self.router.count("data/RebootMesh.json"), 1)
+
+    async def test_router_without_mesh_is_not_asked_again(self):
+        self.router.missing = {"data/RebootMesh.json"}
+        speedport = await self.connect()
+        await speedport.update_mesh_status()
+        speedport._mesh_refresh_at = None
+        await speedport.update_mesh_status()
+        self.assertFalse(speedport.mesh_available)
+        self.assertIsNone(speedport.get("reboot_date"))
+        self.assertEqual(self.router.count("data/RebootMesh.json"), 1)
 
     async def test_router_that_had_ip_data_is_asked_again_later(self):
         """404 from a router that delivered before, e.g. while it restarts."""

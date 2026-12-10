@@ -60,6 +60,7 @@ class SpeedportCoordinator(DataUpdateCoordinator[None]):
             # again after the pause); the status needs no login and stays live.
             with suppress(LoginPausedError, LoginException):
                 await self._speedport.update_ip_data()
+                await self._speedport.update_mesh_status()
         except UPDATE_ERRORS as exc:
             raise UpdateFailed(str(exc)) from exc
 

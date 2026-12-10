@@ -17,14 +17,14 @@ async def async_setup_entry(
     async_add_entities: AddEntitiesCallback,
 ) -> None:
     coordinator = hass.data[DOMAIN][entry.entry_id]
-    async_add_entities(
-        [
-            SpeedportReconnectButton(hass, coordinator),
-            SpeedportRebootButton(hass, coordinator),
-            SpeedportMeshRebootButton(hass, coordinator),
-            SpeedportWPSButton(hass, coordinator),
-        ]
-    )
+    buttons = [
+        SpeedportReconnectButton(hass, coordinator),
+        SpeedportRebootButton(hass, coordinator),
+        SpeedportWPSButton(hass, coordinator),
+    ]
+    if coordinator.mesh_available:
+        buttons.append(SpeedportMeshRebootButton(hass, coordinator))
+    async_add_entities(buttons)
 
 
 class SpeedportReconnectButton(ButtonEntity, SpeedportEntity):
