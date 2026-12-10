@@ -45,6 +45,7 @@ class FakeRouter:
     def __init__(self):
         self.sessions = {}
         self.requests = []
+        self.forms = []  # decrypted bodies of switch and button POSTs
         self.pages = {}  # path -> how often to answer with the login page
         self.missing = set()  # paths this router does not have: HTTP 404
         self.wrong_key = False
@@ -102,6 +103,7 @@ class FakeRouter:
                     {"login": "success" if ok else "failed", "t_password": "ACCESS"}
                 )
         elif request.method == "POST" and session["auth"]:  # switches, buttons
+            self.forms.append(decode(await request.text(), session["challenge"]))
             response.text = encrypted({"status": "ok"}, session["challenge"])
         elif path.endswith(".html") and session["auth"]:
             response.text = "<script>_httoken = 2;</script>"
@@ -237,6 +239,13 @@ class SpeedportApiTest(unittest.IsolatedAsyncioTestCase):
         with self.assertRaises(LoginPausedError):
             await speedport.update_ip_data()
         self.assertEqual(self.router.count("data/Login.json"), logins + 2)
+
+    async def test_mesh_reboot_never_resets_the_mesh(self):
+        """RebootMesh.json also takes reset_device, a factory reset (#24)."""
+        await self.speedport.reboot_mesh()
+        self.assertEqual(self.router.count("data/RebootMesh.json"), 1)
+        self.assertTrue(self.router.forms[-1].startswith("reboot_device=true&"))
+        self.assertNotIn("reset_device", self.router.forms[-1])
 
     async def test_router_that_had_ip_data_is_asked_again_later(self):
         """404 from a router that delivered before, e.g. while it restarts."""

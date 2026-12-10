@@ -76,6 +76,9 @@ class Speedport:
     async def reboot(self):
         await self.api.reboot()
 
+    async def reboot_mesh(self):
+        await self.api.reboot_mesh()
+
     async def wifi_guest_on(self):
         await self.api.set_wifi(status=True, guest=True)
 
