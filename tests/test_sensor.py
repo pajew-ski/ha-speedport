@@ -37,6 +37,12 @@ class DslLinkRateTest(unittest.TestCase):
         self.assertEqual(value("Speedport Smart 3", "inet_upload", "43976"), 43976000)
         self.assertEqual(value("Speedport Smart 4", "inet_upload", "43976"), "43976")
 
+    def test_mesh_that_never_restarted_has_no_date(self):
+        self.assertIsNone(value("Speedport Smart 4", "reboot_date", ""))
+        self.assertEqual(
+            value("Speedport Smart 4", "reboot_date", "2026-12-09 21:32:10").hour, 21
+        )
+
     def test_empty_value_stays_as_reported(self):
         self.assertEqual(value("Speedport Smart 3", "dsl_downstream", ""), "")
 

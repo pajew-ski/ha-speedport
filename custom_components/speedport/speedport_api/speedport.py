@@ -12,6 +12,11 @@ _LOGGER = logging.getLogger(__name__)
 # A router that delivered IP data and then answers 404 (e.g. while it restarts)
 # is asked again this rarely.
 IP_DATA_RETRY = timedelta(hours=1)
+# Polling runs every few seconds; the last mesh restart changes rarely and each
+# read costs the router a page and a data request.
+MESH_REFRESH = timedelta(minutes=10)
+# The web UI waits this long after a mesh restart before it reads the date (#24).
+MESH_RESTART_TIME = timedelta(minutes=2)
 
 
 class Speedport:
@@ -28,12 +33,17 @@ class Speedport:
         self._ip_data = {}
         self._ip_data_retry_at: datetime | None = None
         self._ip_data_missing = False
+        self._mesh = {}
+        self._mesh_refresh_at: datetime | None = None
+        self._mesh_missing = False
 
     def __getitem__(self, item):
         if (status := self._status.get(item)) is not None:
             return status
         if (ip_data := self._ip_data.get(item)) is not None:
             return ip_data
+        if (mesh := self._mesh.get(item)) is not None:
+            return mesh
         raise KeyError
 
     def get(self, item, default=None):
@@ -78,6 +88,30 @@ class Speedport:
 
     async def reboot_mesh(self):
         await self.api.reboot_mesh()
+        self._mesh_refresh_at = datetime.now() + MESH_RESTART_TIME
+
+    @property
+    def mesh_available(self) -> bool:
+        """False once the router answered that it has no mesh page (HTTP 404)."""
+        return not self._mesh_missing
+
+    async def update_mesh_status(self):
+        """Raises LoginPausedError while the session is lost; data stays as it was."""
+        if self._mesh_missing or (
+            self._mesh_refresh_at and datetime.now() < self._mesh_refresh_at
+        ):
+            return
+        self._mesh_refresh_at = datetime.now() + MESH_REFRESH
+        try:
+            self._mesh = await self.api.get_mesh_status()
+        except exceptions.NotAvailableError as exc:
+            if not self._mesh:
+                _LOGGER.info("No mesh, not asked again until reload: %s", exc)
+                self._mesh_missing = True
+            return
+        # Field names besides reboot_date are not known yet, e.g. the mesh
+        # device count the web UI uses (#24).
+        _LOGGER.debug("Mesh status: %s", self._mesh)
 
     async def wifi_guest_on(self):
         await self.api.set_wifi(status=True, guest=True)
