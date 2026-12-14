@@ -45,6 +45,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     # retry would log in again and push whoever uses the web UI out (#19).
     try:
         await speedport.update_ip_data()
+        # Known before the buttons are set up: a router without mesh gets none.
+        await speedport.update_mesh_status()
     except LoginException as exc:
         raise ConfigEntryError(f"The router rejected the login: {exc}") from exc
     except UPDATE_ERRORS:

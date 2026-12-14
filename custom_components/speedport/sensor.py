@@ -41,6 +41,12 @@ SENSORS: tuple[SensorEntityDescription, ...] = (
         device_class=SensorDeviceClass.TIMESTAMP,
     ),
     SensorEntityDescription(
+        key="reboot_date",
+        name="Last mesh restart",
+        device_class=SensorDeviceClass.TIMESTAMP,
+        icon="mdi:access-point-network",
+    ),
+    SensorEntityDescription(
         key="inet_upload",
         name="Upload",
         state_class=SensorStateClass.MEASUREMENT,
@@ -138,7 +144,10 @@ class SpeedportSensor(SpeedportEntity, SensorEntity):
         if (data := self._speedport.get(self.entity_description.key)) is None:
             return None
         if self.entity_description.device_class == SensorDeviceClass.TIMESTAMP:
-            date = datetime.strptime(data, "%Y-%m-%d %H:%M:%S").replace(second=0)
+            try:
+                date = datetime.strptime(data, "%Y-%m-%d %H:%M:%S").replace(second=0)
+            except ValueError:  # empty, e.g. a mesh that never restarted
+                return None
             # Der Router meldet Ortszeit. Die Zeitzone der Instanz ist geladen; pytz.timezone()
             # las seine Datei in der Event-Schleife und HA meldete das als blockierend.
             return date.replace(tzinfo=dt_util.get_default_time_zone())

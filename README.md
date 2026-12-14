@@ -17,6 +17,7 @@ which is no longer released, and is maintained here.
 - Track presence of connected devices
 - Turn on/off wifi (guest/office/normal)
 - Reconnect, reboot, reboot mesh (repeaters only, router stays online), wps on
+- Last mesh restart (sensor; the mesh button and sensor appear only on routers with mesh)
 - Sensors (IP-Addresses, Upload/Download, Connection, ...)
 
 ## Supported devices
